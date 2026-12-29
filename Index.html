@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Secret Identity</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #141923;
+      --surface-2: #1d2432;
+      --border: #2e384d;
+      --text: #f3f6fc;
+      --muted: #8b9bb4;
+      --accent: #facc15;
+      --success: #22c55e;
+      --danger: #f43f5e;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: 8px 8px 14px;
+    }
+
+    .brand {
+      text-align: center;
+      font-weight: 900;
+      font-size: 1.45rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
+      margin: 4px 0 1px;
+    }
+    .disclaimer {
+      text-align: center;
+      font-size: 0.65rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .card-box {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: 0 5px 0 rgba(0,0,0,0.45);
+      margin-bottom: 8px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: var(--bg);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+
+    .btn {
+      width: 100%;
+      border: 2px solid #000;
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #000;
+      transition: transform 0.06s, box-shadow 0.06s;
+    }
+    .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #000; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #000; }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-success { background: var(--success); color: #000; }
+    .btn-sm { padding: 8px 10px; font-size: 0.78rem; }
+
+    .row { display: flex; gap: 6px; }
+    .row > * { flex: 1; }
+    .mt-8 { margin-top: 8px; }
+    .mt-12 { margin-top: 12px; }
+    .hidden { display: none !important; }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 9px;
+      margin-bottom: 6px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+    .dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      margin-right: 4px;
+      background: var(--danger);
+    }
+    .dot.on { background: var(--success); }
+
+    .turn-banner {
+      text-align: center;
+      font-weight: 900;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 6px 8px;
+      border-radius: 9px;
+      margin-bottom: 6px;
+      border: 2px solid #000;
+    }
+    .turn-me { background: var(--accent); color: #000; }
+    .turn-them { background: var(--surface-2); color: var(--muted); border-color: var(--border); }
+    .turn-last { background: var(--danger); color: #fff; }
+
+    /* Larger, readable 35-card grid (4 cols) */
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .char-card {
+      position: relative;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 4px;
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: 0 3px 0 #000;
+    }
+    .char-card:active { transform: translateY(1px); }
+    .char-name {
+      font-size: 0.78rem;
+      font-weight: 800;
+      line-height: 1.18;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+    .char-card.crossed {
+      opacity: 0.3;
+      background: #0d1017;
+      text-decoration: line-through;
+    }
+    .char-card.crossed::after {
+      content: "✕";
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.9rem;
+      font-weight: 900;
+      color: var(--danger);
+      opacity: 0.9;
+      pointer-events: none;
+    }
+
+    /* Secret selection cards */
+    .pick-list { display: flex; flex-direction: column; gap: 8px; }
+    .pick-option {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: var(--surface-2);
+      border: 2px solid var(--border);
+      border-left: 5px solid var(--accent);
+      border-radius: 10px;
+      padding: 13px;
+      font-size: 0.98rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* QA Panel & Full Scrollable History */
+    .qa-box {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 9px;
+      font-size: 0.85rem;
+    }
+    .qa-history {
+      max-height: 150px;
+      overflow-y: auto;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 8px;
+      border-top: 1px solid var(--border);
+      padding-top: 6px;
+    }
+    .qa-history div {
+      margin-bottom: 4px;
+      padding-bottom: 3px;
+      border-bottom: 1px dashed rgba(255,255,255,0.06);
+    }
+    .qa-history strong { color: var(--text); }
+
+    .secret-pill {
+      display: inline-block;
+      background: rgba(250, 204, 21, 0.14);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 99px;
+      margin-bottom: 6px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal {
+      width: 100%;
+      max-width: 330px;
+      background: var(--surface);
+      border: 3px solid var(--accent);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 10px 0 #000;
+      text-align: center;
+    }
+    .modal h3 { margin: 0 0 8px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .modal p { margin: 0 0 12px; font-size: 0.85rem; color: var(--muted); }
+
+    .toast {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #000;
+      color: var(--accent);
+      border: 2px solid var(--accent);
+      padding: 7px 14px;
+      border-radius: 99px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      z-index: 100;
+      white-space: nowrap;
+    }
+    .code-badge {
+      font-family: monospace;
+      font-size: 1.5rem;
+      font-weight: 900;
+      letter-spacing: 0.25em;
+      color: var(--accent);
+      background: var(--bg);
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 2px dashed var(--accent);
+      display: inline-block;
+      margin: 6px 0;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="brand">Secret Identity</div>
+  <div class="disclaimer">Unofficial fan game, not affiliated with Marvel</div>
+
+  <!-- LOBBY -->
+  <div id="view-lobby">
+    <div class="card-box">
+      <label style="font-size:0.75rem;font-weight:800;color:var(--muted);text-transform:uppercase;">Your Name</label>
+      <input id="input-name" type="text" maxlength="16" placeholder="e.g. Peter" class="mt-8" />
+      <button class="btn btn-primary mt-12" id="btn-create">Create Room</button>
+
+      <div style="text-align:center;color:var(--muted);font-size:0.72rem;margin:12px 0;font-weight:800;">— OR JOIN A FRIEND —</div>
+      <div class="row">
+        <input id="input-code" type="text" maxlength="4" placeholder="CODE" style="text-transform:uppercase;text-align:center;letter-spacing:0.2em;" />
+        <button class="btn btn-secondary" id="btn-join">Join</button>
+      </div>
+      <div id="lobby-error" style="color:var(--danger);font-size:0.78rem;font-weight:700;margin-top:8px;text-align:center;"></div>
+    </div>
+  </div>
+
+  <!-- WAITING -->
+  <div id="view-waiting" class="hidden">
+    <div class="card-box" style="text-align:center;">
+      <div style="font-size:0.78rem;font-weight:800;color:var(--muted);text-transform:uppercase;">Room Code</div>
+      <div class="code-badge" id="wait-code">----</div>
+      <p style="font-size:0.82rem;color:var(--muted);margin:6px 0 12px;">Waiting for your friend to join…</p>
+      <button class="btn btn-primary" id="btn-copy-link">Copy Invite Link</button>
+      <button class="btn btn-secondary btn-sm mt-8" id="btn-leave-wait">Leave Room</button>
+    </div>
+  </div>
+
+  <!-- GAME -->
+  <div id="view-game" class="hidden">
+    <div class="status-bar">
+      <div>
+        <span class="dot" id="conn-dot"></span>
+        <span id="status-names">You vs Friend</span>
+      </div>
+      <div id="status-score" style="color:var(--accent);">0 - 0 (First to 5)</div>
+    </div>
+
+    <div class="status-bar" style="margin-top:-3px;font-size:0.7rem;">
+      <div id="status-round">Round 1</div>
+      <div id="status-lives">You: ❤️❤️❤️ &nbsp;|&nbsp; Opp: ❤️❤️❤️</div>
+    </div>
+
+    <div id="reconnect-bar" class="card-box hidden" style="padding:8px;text-align:center;border-color:var(--danger);">
+      <span style="font-size:0.76rem;color:var(--danger);font-weight:800;">Connection lost — waiting to reconnect</span>
+      <button class="btn btn-secondary btn-sm mt-8" id="btn-reconnect">Reconnect</button>
+    </div>
+
+    <div id="turn-banner" class="turn-banner turn-them">Setting up round…</div>
+
+    <div style="text-align:center;">
+      <span id="my-secret-pill" class="secret-pill hidden"></span>
+    </div>
+
+    <!-- Secret Selection (5 options) -->
+    <div id="phase-secret" class="card-box hidden">
+      <div style="font-weight:900;text-transform:uppercase;font-size:0.86rem;margin-bottom:4px;">Pick Your Secret (1 of 5)</div>
+      <p style="font-size:0.74rem;color:var(--muted);margin:0 0 10px;">The 4 you don't pick will stay on your board. Only your 1 secret is hidden from your board.</p>
+      <div id="secret-options" class="pick-list"></div>
+      <div id="secret-waiting" class="hidden" style="text-align:center;color:var(--accent);font-weight:800;padding:10px 0;">
+        Locked in! Waiting for friend…
+      </div>
+    </div>
+
+    <!-- 35-card grid (4 cols, bigger readable cards) -->
+    <div id="board-grid" class="board-grid hidden"></div>
+
+    <!-- Active Turn Q&A -->
+    <div id="qa-panel" class="qa-box hidden">
+      <div id="qa-my-turn" class="hidden">
+        <div id="ask-form" class="row">
+          <input id="input-question" type="text" placeholder="Ask 1 yes/no question…" style="padding:9px;font-size:0.84rem;" />
+          <button class="btn btn-primary btn-sm" style="flex:0 0 68px;" id="btn-ask">Ask</button>
+        </div>
+        <div id="waiting-answer" class="hidden" style="text-align:center;color:var(--accent);font-weight:800;font-size:0.8rem;padding:4px 0;">
+          Waiting for Yes / No… (Turn ends automatically after answer)
+        </div>
+      </div>
+
+      <div id="qa-their-turn" class="hidden">
+        <div id="incoming-q" class="hidden">
+          <div style="font-size:0.68rem;color:var(--muted);font-weight:800;text-transform:uppercase;">Friend asks:</div>
+          <div id="incoming-q-text" style="font-weight:800;margin:4px 0 8px;color:var(--accent);"></div>
+          <div class="row">
+            <button class="btn btn-success btn-sm" id="btn-ans-yes">Yes</button>
+            <button class="btn btn-danger btn-sm" id="btn-ans-no">No</button>
+          </div>
+        </div>
+        <div id="waiting-opp" style="text-align:center;color:var(--muted);font-size:0.78rem;font-weight:700;">
+          Friend is thinking… (You can still cross out cards)
+        </div>
+      </div>
+
+      <div style="font-size:0.68rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-top:8px;">Full Q&amp;A Log</div>
+      <div id="qa-history" class="qa-history"></div>
+    </div>
+
+    <!-- Round / Match End -->
+    <div id="phase-round-end" class="card-box hidden" style="text-align:center;">
+      <h3 id="round-end-title" style="margin:0 0 6px;color:var(--accent);text-transform:uppercase;">Round Over</h3>
+      <p id="round-end-reason" style="font-size:0.82rem;margin:0 0 10px;"></p>
+      <div class="row" style="font-size:0.8rem;margin-bottom:10px;">
+        <div style="background:var(--bg);padding:8px;border-radius:8px;border:1px solid var(--border);">
+          <div style="color:var(--muted);font-size:0.65rem;">YOUR SECRET</div>
+          <strong id="reveal-me"></strong>
+        </div>
+        <div style="background:var(--bg);padding:8px;border-radius:8px;border:1px solid var(--border);">
+          <div style="color:var(--muted);font-size:0.65rem;">FRIEND'S SECRET</div>
+          <strong id="reveal-them"></strong>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="btn-next-round">Next Round</button>
+    </div>
+  </div>
+</div>
+
+<!-- Card Action Modal -->
+<div id="modal-card" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3 id="modal-card-name">Character</h3>
+    <div class="row">
+      <button class="btn btn-secondary" id="btn-card-cancel">Cancel (✕)</button>
+      <button class="btn btn-primary" id="btn-card-pick">Pick</button>
+    </div>
+    <button class="btn btn-secondary btn-sm mt-8" id="btn-card-close">Close</button>
+  </div>
+</div>
+
+<!-- Pick Confirm Modal -->
+<div id="modal-confirm" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3>Final Guess?</h3>
+    <p id="confirm-text">Wrong guess costs 1 life and ends your turn.</p>
+    <div class="row">
+      <button class="btn btn-secondary" id="btn-confirm-no">Back</button>
+      <button class="btn btn-danger" id="btn-confirm-yes">Yes, Pick!</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+// Curated familiar Marvel character pool (auto-shuffles with no repeats until exhausted)
+
+const MASTER_POOL = [
+  // Avengers & Core MCU Heroes
+  "Iron Man", "Captain America", "Thor", "Hulk", "Black Widow", "Hawkeye",
+  "Black Panther", "Doctor Strange", "Scarlet Witch", "Vision", "Ant-Man", "Wasp",
+  "Falcon", "Winter Soldier", "War Machine", "Captain Marvel", "Shang-Chi", "Ms. Marvel",
+  "She-Hulk", "Moon Knight", "Nick Fury", "Shuri", "Okoye", "Wong", "Valkyrie", "Odin",
+
+  // Spider-Man Universe
+  "Spider-Man", "Miles Morales", "Spider-Gwen", "Venom", "Carnage",
+  "Green Goblin", "Doctor Octopus", "Mysterio", "Sandman", "Electro",
+  "Vulture", "Rhino", "Lizard", "Kraven", "Mary Jane", "Aunt May", "J. Jonah Jameson",
+
+  // Guardians of the Galaxy
+  "Star-Lord", "Gamora", "Drax", "Rocket", "Groot", "Mantis", "Nebula", "Yondu",
+
+  // X-Men & Deadpool
+  "Wolverine", "Deadpool", "Professor X", "Magneto", "Cyclops", "Jean Grey",
+  "Storm", "Nightcrawler", "Rogue", "Gambit", "Beast", "Iceman",
+  "Colossus", "Mystique", "Sabretooth", "Juggernaut", "Cable", "Apocalypse",
+
+  // Fantastic Four & Street-Level
+  "Mr. Fantastic", "Invisible Woman", "Human Torch", "The Thing",
+  "Doctor Doom", "Silver Surfer", "Galactus",
+  "Daredevil", "Punisher", "Kingpin", "Blade", "Ghost Rider",
+
+  // Major Villains & Anti-Heroes
+  "Thanos", "Loki", "Ultron", "Red Skull", "Hela", "Killmonger",
+  "Kang", "Baron Zemo", "Red Hulk", "Agatha Harkness", "Namor", "Quicksilver"
+];
+
+const PEER_PREFIX = "si-fan-v2-";
+const STORE_KEY = "si_state_v2";
+const USED_KEY = "si_used_pool_v2";
+
+let peer = null;
+let conn = null;
+
+let state = {
+  role: null,
+  code: "",
+  myName: "",
+  oppName: "Friend",
+  connected: false,
+  round: 1,
+  starter: "host",
+  phase: "lobby",
+  turn: "host",
+  scores: { host: 0, guest: 0 },
+  lives: { host: 3, guest: 3 },
+  roundPool: [],
+  myOptions: [],
+  mySecret: null,
+  oppSecretPicked: false,
+  oppSecretReveal: null,
+  crossed: [],
+  pendingQ: null,
+  history: [],
+  lastChanceWinner: null,
+  roundResult: null
+};
+
+const $ = id => document.getElementById(id);
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function getAvailablePool() {
+  let used = [];
+  try { used = JSON.parse(localStorage.getItem(USED_KEY) || "[]"); } catch {}
+  let avail = MASTER_POOL.filter(n => !used.includes(n));
+  if (avail.length < 36) {
+    used = [];
+    avail = MASTER_POOL.slice();
+  }
+  const picked = shuffle(avail).slice(0, 36);
+  localStorage.setItem(USED_KEY, JSON.stringify([...used, ...picked]));
+  return picked;
+}
+
+function randomCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  let s = "";
+  for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.add("hidden"), 2300);
+}
+
+function saveState() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+}
+
+function send(type, payload = {}) {
+  if (conn && conn.open) conn.send({ type, ...payload });
+}
+
+function showView(name) {
+  ["lobby", "waiting", "game"].forEach(v => $("view-" + v).classList.toggle("hidden", v !== name));
+}
+
+function render() {
+  if (state.phase === "lobby") return showView("lobby");
+  if (state.phase === "waiting") {
+    showView("waiting");
+    $("wait-code").textContent = state.code;
+    return;
+  }
+
+  showView("game");
+  $("conn-dot").classList.toggle("on", state.connected);
+  $("reconnect-bar").classList.toggle("hidden", state.connected);
+
+  $("status-names").textContent = `${state.myName} vs ${state.oppName}`;
+  const oppRole = state.role === "host" ? "guest" : "host";
+  $("status-score").textContent = `${state.scores[state.role]} - ${state.scores[oppRole]} (First to 5)`;
+  $("status-round").textContent = `Round ${state.round}`;
+  $("status-lives").textContent =
+    `You: ${"❤️".repeat(state.lives[state.role])}${"🖤".repeat(Math.max(0, 3 - state.lives[state.role]))} | ` +
+    `Opp: ${"❤️".repeat(state.lives[oppRole])}${"🖤".repeat(Math.max(0, 3 - state.lives[oppRole]))}`;
+
+  const banner = $("turn-banner");
+  const isMyTurn = state.turn === state.role;
+  banner.className = "turn-banner";
+  if (state.phase === "secret") {
+    banner.classList.add("turn-them");
+    banner.textContent = "Choose your Secret Identity";
+  } else if (state.phase === "lastChance") {
+    banner.classList.add("turn-last");
+    banner.textContent = isMyTurn ? "LAST CHANCE! Pick for a draw!" : "Friend gets 1 last Pick!";
+  } else if (state.phase === "playing") {
+    banner.classList.add(isMyTurn ? "turn-me" : "turn-them");
+    banner.textContent = isMyTurn ? "YOUR TURN — Ask 1 Question or Pick" : `${state.oppName}'s Turn`;
+  } else {
+    banner.classList.add("turn-me");
+    banner.textContent = state.phase === "matchEnd" ? "MATCH OVER" : "ROUND OVER";
+  }
+
+  const secretPill = $("my-secret-pill");
+  if (state.mySecret && ["playing", "lastChance"].includes(state.phase)) {
+    secretPill.textContent = `Your Secret: ${state.mySecret}`;
+    secretPill.classList.remove("hidden");
+  } else {
+    secretPill.classList.add("hidden");
+  }
+
+  $("phase-secret").classList.toggle("hidden", state.phase !== "secret");
+  if (state.phase === "secret") {
+    const optEl = $("secret-options");
+    optEl.innerHTML = "";
+    if (!state.mySecret) {
+      optEl.classList.remove("hidden");
+      $("secret-waiting").classList.add("hidden");
+      state.myOptions.forEach(name => {
+        const div = document.createElement("div");
+        div.className = "pick-option";
+        div.textContent = name;
+        div.onclick = () => lockSecret(name);
+        optEl.appendChild(div);
+      });
+    } else {
+      optEl.classList.add("hidden");
+      $("secret-waiting").classList.remove("hidden");
+    }
+  }
+
+  const showBoard = ["playing", "lastChance"].includes(state.phase);
+  const grid = $("board-grid");
+  grid.classList.toggle("hidden", !showBoard);
+  if (showBoard) {
+    grid.innerHTML = "";
+    const boardCards = state.roundPool.filter(name => name !== state.mySecret);
+    boardCards.forEach(name => {
+      const isCrossed = state.crossed.includes(name);
+      const el = document.createElement("div");
+      el.className = `char-card${isCrossed ? " crossed" : ""}`;
+      el.innerHTML = `<div class="char-name">${name}</div>`;
+      el.onclick = () => onCardTap(name);
+      grid.appendChild(el);
+    });
+  }
+
+  $("qa-panel").classList.toggle("hidden", !showBoard);
+  if (showBoard) {
+    $("qa-my-turn").classList.toggle("hidden", !isMyTurn);
+    $("qa-their-turn").classList.toggle("hidden", isMyTurn);
+
+    if (isMyTurn) {
+      const waitingAns = state.pendingQ && state.pendingQ.by === state.role;
+      $("ask-form").classList.toggle("hidden", state.phase === "lastChance" || waitingAns);
+      $("waiting-answer").classList.toggle("hidden", !waitingAns);
+    } else {
+      const incoming = state.pendingQ && state.pendingQ.by !== state.role;
+      $("incoming-q").classList.toggle("hidden", !incoming);
+      $("waiting-opp").classList.toggle("hidden", incoming);
+      if (incoming) $("incoming-q-text").textContent = `"${state.pendingQ.text}"`;
+    }
+
+    const hist = $("qa-history");
+    hist.innerHTML = state.history.length
+      ? state.history.slice().reverse().map((h, i) =>
+          `<div><strong>#${state.history.length - i} (${h.by === state.role ? "You" : state.oppName}):</strong> ${h.q} → <strong>${h.a}</strong></div>`
+        ).join("")
+      : `<div style="opacity:0.6;">No questions asked yet.</div>`;
+  }
+
+  const isEnd = ["roundEnd", "matchEnd"].includes(state.phase);
+  $("phase-round-end").classList.toggle("hidden", !isEnd);
+  if (isEnd && state.roundResult) {
+    $("round-end-title").textContent = state.roundResult.title;
+    $("round-end-reason").textContent = state.roundResult.reason;
+    $("reveal-me").textContent = state.mySecret || "—";
+    $("reveal-them").textContent = state.oppSecretReveal || "—";
+    $("btn-next-round").textContent = state.phase === "matchEnd" ? "Rematch" : "Next Round";
+    $("btn-next-round").classList.toggle("hidden", state.role !== "host");
+  }
+
+  saveState();
+}
+
+let activeCard = null;
+function onCardTap(name) {
+  if (state.crossed.includes(name)) {
+    state.crossed = state.crossed.filter(n => n !== name);
+    toast(`Restored ${name}`);
+    return render();
+  }
+  activeCard = name;
+  $("modal-card-name").textContent = name;
+  $("btn-card-pick").disabled = state.turn !== state.role;
+  $("modal-card").classList.remove("hidden");
+}
+
+$("btn-card-close").onclick = () => $("modal-card").classList.add("hidden");
+$("btn-card-cancel").onclick = () => {
+  if (activeCard && !state.crossed.includes(activeCard)) state.crossed.push(activeCard);
+  $("modal-card").classList.add("hidden");
+  render();
+};
+$("btn-card-pick").onclick = () => {
+  $("modal-card").classList.add("hidden");
+  $("confirm-text").textContent = `Pick "${activeCard}"? A wrong guess costs 1 life and ends your turn.`;
+  $("modal-confirm").classList.remove("hidden");
+};
+$("btn-confirm-no").onclick = () => $("modal-confirm").classList.add("hidden");
+$("btn-confirm-yes").onclick = () => {
+  $("modal-confirm").classList.add("hidden");
+  if (!activeCard) return;
+  send("pick", { charName: activeCard });
+  toast(`Guessed ${activeCard}…`);
+};
+
+function startNewRound(isRematch = false) {
+  if (state.role !== "host") return;
+  if (isRematch) {
+    state.round = 1;
+    state.scores = { host: 0, guest: 0 };
+    state.starter = "host";
+  } else {
+    state.round += 1;
+    state.starter = state.starter === "host" ? "guest" : "host";
+  }
+  initRoundAsHost();
+}
+
+function initRoundAsHost() {
+  const roundPool = getAvailablePool();
+  const hostOptions = shuffle(roundPool).slice(0, 5);
+  const guestOptions = shuffle(roundPool).slice(0, 5);
+
+  state.roundPool = roundPool;
+  state.myOptions = hostOptions;
+  state.mySecret = null;
+  state.oppSecretPicked = false;
+  state.oppSecretReveal = null;
+  state.crossed = [];
+  state.lives = { host: 3, guest: 3 };
+  state.turn = state.starter;
+  state.pendingQ = null;
+  state.history = [];
+  state.lastChanceWinner = null;
+  state.roundResult = null;
+  state.phase = "secret";
+
+  send("roundStart", {
+    round: state.round,
+    starter: state.starter,
+    roundPool,
+    yourOptions: guestOptions,
+    scores: state.scores
+  });
+  render();
+}
+
+function lockSecret(name) {
+  state.mySecret = name;
+  send("secretLocked");
+  checkBothSecretsLocked();
+  render();
+}
+
+function checkBothSecretsLocked() {
+  if (state.mySecret && state.oppSecretPicked && state.phase === "secret") {
+    state.phase = "playing";
+    toast("Both secrets locked! Game on!");
+  }
+}
+
+function finishRound(winnerRole, reason) {
+  if (winnerRole !== "draw") state.scores[winnerRole] += 1;
+  const isMatchOver = state.scores.host >= 5 || state.scores.guest >= 5;
+  state.phase = isMatchOver ? "matchEnd" : "roundEnd";
+  let title = "Round Draw! (0 pts)";
+  if (winnerRole === state.role) title = isMatchOver ? "You Win the Match!" : "You Win the Round!";
+  else if (winnerRole !== "draw") title = isMatchOver ? "Friend Wins the Match" : "Friend Wins the Round";
+  state.roundResult = { title, reason };
+  send("revealSecret", { secret: state.mySecret });
+  render();
+}
+
+function applyPickResult(correct, guesser, charName) {
+  const name = guesser === state.role ? "You" : state.oppName;
+  if (state.phase === "lastChance") {
+    if (correct) finishRound("draw", `${name} nailed "${charName}" on the last chance! Nobody gets a point.`);
+    else finishRound(state.lastChanceWinner, `${name} missed "${charName}".`);
+    return;
+  }
+  if (correct) {
+    if (guesser === state.starter) {
+      state.lastChanceWinner = guesser;
+      state.phase = "lastChance";
+      state.turn = guesser === "host" ? "guest" : "host";
+      toast(`${name} guessed right! 1 last Pick!`);
+      render();
+    } else {
+      finishRound(guesser, `${name} guessed "${charName}" correctly!`);
+    }
+  } else {
+    state.lives[guesser] = Math.max(0, state.lives[guesser] - 1);
+    toast(`${name} guessed "${charName}" — WRONG! (-1 life)`);
+    if (state.lives[guesser] <= 0) {
+      const winner = guesser === "host" ? "guest" : "host";
+      finishRound(winner, `${name} ran out of all 3 lives.`);
+    } else {
+      state.turn = guesser === "host" ? "guest" : "host";
+      state.pendingQ = null;
+      render();
+    }
+  }
+}
+
+function handleMessage(data) {
+  switch (data.type) {
+    case "hello":
+      state.oppName = data.name || "Friend";
+      state.connected = true;
+      if (state.role === "host") {
+        send("welcome", { name: state.myName });
+        if (state.phase === "waiting" || state.roundPool.length === 0) initRoundAsHost();
+        else render();
+      } else render();
+      break;
+    case "welcome":
+      state.oppName = data.name || "Host";
+      state.connected = true;
+      render();
+      break;
+    case "roomFull":
+      $("lobby-error").textContent = "Room full";
+      peer?.destroy();
+      state.phase = "lobby";
+      render();
+      break;
+    case "roundStart":
+      state.round = data.round;
+      state.starter = data.starter;
+      state.roundPool = data.roundPool;
+      state.myOptions = data.yourOptions;
+      state.scores = data.scores;
+      state.mySecret = null;
+      state.oppSecretPicked = false;
+      state.oppSecretReveal = null;
+      state.crossed = [];
+      state.lives = { host: 3, guest: 3 };
+      state.turn = data.starter;
+      state.pendingQ = null;
+      state.history = [];
+      state.lastChanceWinner = null;
+      state.roundResult = null;
+      state.phase = "secret";
+      render();
+      break;
+    case "secretLocked":
+      state.oppSecretPicked = true;
+      checkBothSecretsLocked();
+      render();
+      break;
+    case "ask":
+      state.pendingQ = { by: state.role === "host" ? "guest" : "host", text: data.text };
+      render();
+      break;
+    case "answer":
+      if (state.pendingQ) {
+        state.history.push({ by: state.pendingQ.by, q: state.pendingQ.text, a: data.answer });
+        state.pendingQ = null;
+      }
+      state.turn = state.turn === "host" ? "guest" : "host";
+      toast(`Answer: ${data.answer} — Turn ended`);
+      render();
+      break;
+    case "pick": {
+      const correct = state.mySecret && state.mySecret === data.charName;
+      const guesser = state.role === "host" ? "guest" : "host";
+      send("pickResult", { correct, guesser, charName: data.charName });
+      applyPickResult(correct, guesser, data.charName);
+      break;
+    }
+    case "pickResult":
+      applyPickResult(data.correct, data.guesser, data.charName);
+      break;
+    case "revealSecret":
+      state.oppSecretReveal = data.secret;
+      render();
+      break;
+  }
+}
+
+function setupConn(c) {
+  conn = c;
+  conn.on("open", () => {
+    state.connected = true;
+    send("hello", { name: state.myName });
+    render();
+  });
+  conn.on("data", handleMessage);
+  conn.on("close", () => {
+    state.connected = false;
+    render();
+  });
+}
+
+function connectAsHost() {
+  peer?.destroy();
+  peer = new Peer(PEER_PREFIX + state.code);
+  peer.on("connection", incoming => {
+    if (conn && conn.open) {
+      incoming.on("open", () => incoming.send({ type: "roomFull" }));
+      return;
+    }
+    setupConn(incoming);
+  });
+  peer.on("error", err => {
+    if (state.phase === "lobby") $("lobby-error").textContent = "Error: " + err.type;
+  });
+}
+
+function connectAsGuest() {
+  peer?.destroy();
+  peer = new Peer();
+  peer.on("open", () => {
+    const c = peer.connect(PEER_PREFIX + state.code, { reliable: true });
+    setupConn(c);
+  });
+  peer.on("error", err => {
+    $("lobby-error").textContent = err.type === "peer-unavailable"
+      ? "Room not found. Check the code."
+      : "Error: " + err.type;
+  });
+}
+
+$("btn-create").onclick = () => {
+  state.role = "host";
+  state.myName = $("input-name").value.trim() || "Player 1";
+  state.code = randomCode();
+  state.phase = "waiting";
+  $("lobby-error").textContent = "";
+  render();
+  connectAsHost();
+};
+
+$("btn-join").onclick = () => {
+  const code = $("input-code").value.trim().toUpperCase();
+  if (code.length !== 4) {
+    $("lobby-error").textContent = "Enter a 4-letter code.";
+    return;
+  }
+  state.role = "guest";
+  state.myName = $("input-name").value.trim() || "Player 2";
+  state.code = code;
+  $("lobby-error").textContent = "Connecting…";
+  connectAsGuest();
+};
+
+$("btn-reconnect").onclick = () => {
+  toast("Reconnecting…");
+  if (state.role === "host") connectAsHost();
+  else connectAsGuest();
+};
+
+$("btn-copy-link").onclick = () => {
+  const url = `${location.origin}${location.pathname}?join=${state.code}`;
+  navigator.clipboard?.writeText(url).then(() => toast("Invite link copied!"));
+};
+$("btn-leave-wait").onclick = () => {
+  peer?.destroy();
+  localStorage.removeItem(STORE_KEY);
+  state.phase = "lobby";
+  render();
+};
+
+$("btn-ask").onclick = () => {
+  const text = $("input-question").value.trim();
+  if (!text) return;
+  $("input-question").value = "";
+  state.pendingQ = { by: state.role, text };
+  send("ask", { text });
+  render();
+};
+
+function sendAnswer(ans) {
+  if (!state.pendingQ) return;
+  state.history.push({ by: state.pendingQ.by, q: state.pendingQ.text, a: ans });
+  state.pendingQ = null;
+  state.turn = state.turn === "host" ? "guest" : "host";
+  send("answer", { answer: ans });
+  toast(`Answered ${ans} — Your turn now!`);
+  render();
+}
+$("btn-ans-yes").onclick = () => sendAnswer("Yes");
+$("btn-ans-no").onclick = () => sendAnswer("No");
+
+$("btn-next-round").onclick = () => startNewRound(state.phase === "matchEnd");
+
+const params = new URLSearchParams(location.search);
+if (params.get("join")) {
+  $("input-code").value = params.get("join").toUpperCase().slice(0, 4);
+} else {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (saved && saved.phase && saved.phase !== "lobby" && saved.code) {
+      state = { ...saved, connected: false };
+      if (state.role === "host") connectAsHost();
+      else if (state.role === "guest") connectAsGuest();
+    }
+  } catch {}
+}
+
+render();
+</script>
+</body>
+</html>
